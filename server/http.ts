@@ -74,10 +74,10 @@ export function escapeHtml(text: string) {
 }
 
 // A plain page with the browser's own look: no app, no scripts.
-const BARE_STYLE = "body{font:16px/1.6 system-ui,sans-serif;margin:16px}ul{list-style:none;padding:0;margin:0}a{color:inherit}"
+const BARE_STYLE = "body{font:16px/1.6 system-ui,sans-serif;margin:16px;background:oklch(0.993 0.001 90);color:oklch(0.24 0.012 60)}ul{list-style:none;padding:0;margin:0}a{color:inherit}"
 
 export function barePage(title: string, body: string, status = 200, style = BARE_STYLE) {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>${escapeHtml(title)}</title><style>${style}</style></head><body>${body}</body></html>`
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(title)}</title><style>${style}</style></head><body>${body}</body></html>`
   return new Response(html, {
     status,
     headers: {
@@ -90,15 +90,15 @@ export function barePage(title: string, body: string, status = 200, style = BARE
   })
 }
 
-const LIST_STYLE = `:root{color-scheme:light dark;--bg:oklch(0.97 0.005 85);--fg:oklch(0.25 0 0);--muted:oklch(0.52 0 0)}
-@media (prefers-color-scheme:dark){:root{--bg:oklch(0.17 0 0);--fg:oklch(0.88 0 0);--muted:oklch(0.62 0 0)}}
+// ui.zyx.tw's light tokens: one soft white theme, as on every zyx.tw site.
+const LIST_STYLE = `:root{color-scheme:light;--bg:oklch(0.993 0.001 90);--fg:oklch(0.24 0.012 60);--muted:oklch(0.5 0.01 70)}
 html,body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font:16px/24px "Maple Mono NF CN",ui-monospace,monospace}
 a{color:inherit;text-decoration:none}
 .corner{position:fixed;top:12px;text-transform:uppercase;font-size:16px;line-height:24px;color:var(--muted)}
 .corner:hover{color:var(--fg)}
 .left{left:12px}.right{right:12px}
 main{max-width:640px;margin:0 auto;padding:96px 16px 64px}
-h1{margin:0 0 32px;font-size:24px;line-height:32px;font-weight:600;overflow-wrap:anywhere}
+h1{margin:0 0 32px;font-size:24px;line-height:32px;font-weight:500;overflow-wrap:anywhere}
 ul{margin:0;padding:0;list-style:none}
 li{display:flex;align-items:center;gap:16px;padding:8px 0}
 .thumb{flex:none;display:flex;align-items:center;justify-content:center;width:80px;height:80px;font-size:14px;color:var(--muted)}
@@ -123,7 +123,7 @@ export function listPage(title: string, rows: ListRow[], zipHref: string) {
       return `<li><a class="thumb" href="${escapeHtml(row.href)}" tabindex="-1">${mark}</a><a class="name" href="${escapeHtml(row.href)}"><span>${escapeHtml(row.name)}</span>${note}</a>${download}</li>`
     })
     .join("")
-  const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>${escapeHtml(title)}</title><link rel="stylesheet" href="https://ui.zyx.tw/fonts/maple-mono-nf-cn.css"><style>${LIST_STYLE}</style></head><body><span class="corner left">s.zyx.tw</span><a class="corner right" href="${escapeHtml(zipHref)}">[ zip ]</a><main><h1>${escapeHtml(title)}</h1><ul>${items}</ul></main></body></html>`
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(title)}</title><link rel="stylesheet" href="https://ui.zyx.tw/fonts/maple-mono-nf-cn.css"><style>${LIST_STYLE}</style></head><body><span class="corner left">s.zyx.tw</span><a class="corner right" href="${escapeHtml(zipHref)}">[ zip ]</a><main><h1>${escapeHtml(title)}</h1><ul>${items}</ul></main></body></html>`
   return new Response(html, {
     headers: {
       ...PUBLIC_HEADERS,

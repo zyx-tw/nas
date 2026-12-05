@@ -1,7 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { TopCorners } from "@/components/corners"
+import { BottomCorners, LegalLinks, TopCorners } from "@/components/corners"
 import { cn } from "@/lib/utils"
 
 export function TaskShell({
@@ -71,6 +71,7 @@ export function TaskShell({
         </div>
         {children}
       </main>
+      <BottomCorners fade links={<LegalLinks />} />
     </>
   )
 }
