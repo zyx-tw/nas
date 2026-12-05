@@ -45,8 +45,10 @@ export function OwnerApp() {
     api<Me>("/api/auth/me").then(setMe, () => setMe({ authenticated: false, signOut: "/" }))
   }, [])
 
-  // Sign-in happens at auth.zyx.tw; it posts back to /auth/callback.
-  const login = () => window.location.assign("/auth/start")
+  // Signed out: go straight to auth.zyx.tw, which posts back to /auth/callback. There is no sign-in screen here.
+  useEffect(() => {
+    if (me && !me.authenticated) window.location.replace("/auth/start")
+  }, [me])
 
   // Signing out here alone would let Sign in come straight back through auth.zyx.tw,
   // so finish at auth.zyx.tw, where "Sign out" ends every service in this browser.
@@ -55,17 +57,7 @@ export function OwnerApp() {
     window.location.assign(me!.signOut)
   }
 
-  if (!me?.authenticated) {
-    return (
-      <TaskShell title="NAS" wide>
-        {me && (
-          <section aria-label="Sign in" className="flex gap-3">
-            <Button onClick={login}>Sign in</Button>
-          </section>
-        )}
-      </TaskShell>
-    )
-  }
+  if (!me?.authenticated) return null
   return <Workspace onSignOut={logout} onSignedOut={() => setMe({ authenticated: false, signOut: "/" })} />
 }
 
