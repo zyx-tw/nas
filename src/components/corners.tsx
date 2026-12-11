@@ -10,16 +10,16 @@ export { CornerTip }
 /*
  * The frame every zyx.tw site shares: the logo top left, the page nav top
  * right, secondary links bottom left and the copyright bottom right. Each
- * corner is fixed 20px in from the viewport's corner. All corners use
+ * corner is fixed 12px in from the viewport's corner. All corners use
  * text-body (16px on 24px lines). An item in a corner
  * can carry a tip (`CornerTip`), which opens toward the page.
  */
 
 const AT: Record<At, string> = {
-  "top-left": "top-5 left-5",
-  "top-right": "top-5 right-5",
-  "bottom-left": "bottom-5 left-5",
-  "bottom-right": "right-5 bottom-5",
+  "top-left": "top-3 left-3",
+  "top-right": "top-3 right-3",
+  "bottom-left": "bottom-3 left-3",
+  "bottom-right": "right-3 bottom-3",
 }
 
 /**
@@ -119,6 +119,7 @@ export function TopCorners({
   label = "zyx.tw",
   markTip = home.startsWith("/") ? "Home" : new URL(home).host,
   nav,
+  crumb,
   fade = false,
   className,
 }: {
@@ -127,6 +128,8 @@ export function TopCorners({
   label?: string
   markTip?: React.ReactNode
   nav?: React.ReactNode
+  /** Where the page is, after the mark, as a breadcrumb. */
+  crumb?: React.ReactNode
   fade?: boolean
   /** On each corner, e.g. an entrance animation or a theme scope. */
   className?: string
@@ -134,7 +137,7 @@ export function TopCorners({
   return (
     <header>
       {fade && <EdgeFade edge="top" />}
-      <Corner at="top-left" className={className}>
+      <Corner at="top-left" className={cn(crumb ? "gap-2" : undefined, className)}>
         <CornerTip tip={markTip}>
           <a
             href={home}
@@ -145,6 +148,19 @@ export function TopCorners({
             <ZyxMark className="h-5 w-auto group-hover:-scale-x-100 motion-safe:transition-transform motion-safe:duration-overlay" />
           </a>
         </CornerTip>
+        {crumb &&
+          (typeof crumb === "string" ? (
+            <p className="flex min-w-0 gap-2">
+              <span aria-hidden="true" className="text-muted-foreground">
+                /
+              </span>
+              <span aria-current="page" className="truncate uppercase">
+                {crumb}
+              </span>
+            </p>
+          ) : (
+            crumb
+          ))}
       </Corner>
       {nav && (
         <Corner at="top-right" className={className}>

@@ -8,12 +8,9 @@ import { HttpError, PUBLIC_HEADERS, barePage, contentDisposition, escapeHtml, fi
 import { listFolder } from "./files"
 import { cleanRel, resolveExisting } from "./paths"
 import { log } from "./otel"
+import { thumbResponse } from "./thumbs"
 
 const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-const THUMB_TYPE = /^image\/(png|jpeg|webp|gif|avif|heic)$/
-const THUMB_MAX_BYTES = 40 * 1024 * 1024
-const THUMB_FALLBACK_BYTES = 2 * 1024 * 1024
-
 export const ID_PATTERN = /^[0-9A-Za-z]{22}$/
 
 // 128 random bits as 22 base62 characters.
@@ -149,15 +146,10 @@ export function createShares(config: Config, db: Db) {
     }
     const found = await resolve(id, url.searchParams.get("path"), ip)
 
-    // A small webp of an image, for the folder list. Other files have none.
+    // A small webp of an image or of a PDF's first page, for the folder list. Other files have none.
     if (suffix === "/thumb") {
-      const mime = Bun.file(found.path).type.split(";")[0]
-      if (!found.stat.isFile() || found.stat.size > THUMB_MAX_BYTES || !THUMB_TYPE.test(mime)) throw new HttpError(404)
-      const source = await Bun.file(found.path).bytes()
-      const thumb = await new Bun.Image(source).resize(240, 240, { fit: "inside" }).webp({ quality: 80 }).bytes().catch(() => null)
-      // A file the decoder rejects, such as a truncated JPEG, still shows in a browser: send a small one as it is.
-      if (!thumb && source.length > THUMB_FALLBACK_BYTES) throw new HttpError(404)
-      return new Response(thumb ?? source, { headers: { ...PUBLIC_HEADERS, "content-type": thumb ? "image/webp" : mime, "x-content-type-options": "nosniff", "cache-control": "private, max-age=300" } })
+      if (!found.stat.isFile()) throw new HttpError(404)
+      return thumbResponse(found.path, found.stat.size, PUBLIC_HEADERS)
     }
 
     // Video, audio and images fill the window in a bare player page.
@@ -199,13 +191,12 @@ export function createShares(config: Config, db: Db) {
         ...entries.map(entry => {
           const rel = [found.rel, entry.name].filter(Boolean).join("/")
           if (entry.type === "folder") return { href: href(rel), name: entry.name + "/", note: "", label: "/" }
-          const image = THUMB_TYPE.test(Bun.file(entry.name).type.split(";")[0]) && entry.size <= THUMB_MAX_BYTES
           return {
             href: href(rel),
             name: entry.name,
             note: formatSize(entry.size),
             label: (entry.name.split(".").pop() ?? "").slice(0, 4).toUpperCase(),
-            thumb: image ? `/${id}/thumb?path=${sub(rel)}` : undefined,
+            thumb: entry.thumb ? `/${id}/thumb?path=${sub(rel)}` : undefined,
             download: `/${id}?path=${sub(rel)}&dl=1`,
           }
         }),
