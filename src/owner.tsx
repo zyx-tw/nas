@@ -17,7 +17,7 @@ type Me = { authenticated: boolean; signOut: string }
 
 function failMessage(error: unknown) {
   if (error instanceof ApiError && error.status === 409) return "Name already taken"
-  if (error instanceof ApiError && error.status === 401) return "Sign in again"
+  if (error instanceof ApiError && error.status === 401) return "Login again"
   return "Something failed"
 }
 
@@ -112,7 +112,7 @@ function Workspace({ onSignOut, onSignedOut }: { onSignOut: () => void; onSigned
         Links
       </button>
       <button type="button" className={cornerLink} onClick={onSignOut}>
-        Sign out
+        Logout
       </button>
     </>
   )
