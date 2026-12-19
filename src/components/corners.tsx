@@ -112,14 +112,19 @@ export function TopCorners({
   nav?: React.ReactNode
   /** Where the page is, after the mark, as a breadcrumb. */
   crumb?: React.ReactNode
-  /** The page scrolls: the corners sit at its top and scroll away with it. */
+  /** The page scrolls: the corners stay fixed over a solid band. */
   scrolls?: boolean
   /** On each corner, e.g. an entrance animation or a theme scope. */
   className?: string
 }) {
-  const corner = cn(scrolls && "absolute", className)
+  const corner = className
   return (
-    <header>
+    /* A solid band of the page color, never a fade, keeps the fixed corners
+       readable over the content scrolling under them. */
+    <header
+      data-slot="corner-band"
+      className={cn(scrolls && "fixed inset-x-0 top-0 z-50 h-12 bg-background")}
+    >
       <Corner at="top-left" className={cn(crumb ? "gap-2" : undefined, corner)}>
         <CornerTip tip={markTip}>
           <a
