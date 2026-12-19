@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObjec
 import { Copy, File, Folder, FolderPlus, MoreHorizontal, Upload, X } from "lucide-react"
 import { toast } from "sonner"
 import { cornerLink } from "@/components/corners"
-import { TaskShell } from "@/components/task-shell"
+import { TaskShell, pageWidth } from "@/components/task-shell"
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -63,38 +64,49 @@ export function OwnerApp() {
 
 type FilesHandle = { newFolder: () => void; upload: () => void }
 
-// The corners carry the place: the path top left, the two views and Sign out top right,
-// all text. The title row carries the page's buttons. The d key switches light and dark.
+// The corners carry the place: the mark and the path top left, both back to the
+// top folder; New and the two corner links top right, all text. The page has no
+// title row: right click (or a long press) on the list opens New folder and Upload,
+// and on a row that row's actions. The d key switches light and dark.
 function Workspace({ onSignOut, onSignedOut }: { onSignOut: () => void; onSignedOut: () => void }) {
   const [tab, setTab] = useState<"files" | "links">("files")
   const [path, setPath] = useState(readPath)
   const files = useRef<FilesHandle | null>(null)
 
   useEffect(() => {
-    const onPop = () => setPath(readPath())
+    const onPop = () => {
+      setTab("files")
+      setPath(readPath())
+    }
     window.addEventListener("popstate", onPop)
     return () => window.removeEventListener("popstate", onPop)
   }, [])
 
   function open(next: string) {
     window.history.pushState(null, "", next ? `?path=${encodeURIComponent(next)}` : "/")
+    setTab("files")
     setPath(next)
   }
 
-  // Files, then each folder of the path. A phone keeps only the last one.
-  const crumbs = ["Files", ...(path ? path.split("/") : [])]
-  const crumb = tab === "files" && (
-    <nav aria-label="Path" className="flex min-w-0 max-w-[calc(100vw-20rem)] items-center gap-2 overflow-hidden whitespace-nowrap max-sm:max-w-[calc(100vw-18rem)]">
+  // NAS, then each folder of the path, or Links. A phone keeps only the last one; the mark goes back.
+  const crumbs: { label: string; to?: string }[] =
+    tab === "links"
+      ? [{ label: "NAS", to: "" }, { label: "Links" }]
+      : [{ label: "NAS" }, ...(path ? path.split("/") : []).map(label => ({ label }))].map((part, index, all) =>
+          index === all.length - 1 ? part : { ...part, to: all.slice(1, index + 1).map(p => p.label).join("/") },
+        )
+  const crumb = (
+    <nav aria-label="Path" className="flex min-w-0 max-w-[calc(100vw-20rem)] items-center gap-2 overflow-hidden whitespace-nowrap max-sm:max-w-[calc(100vw-16rem)]">
       {crumbs.map((part, index) => {
         const last = index === crumbs.length - 1
         return (
           <span key={index} className={`flex min-w-0 items-center gap-2 ${last ? "" : "max-sm:hidden"}`}>
             <span aria-hidden className="text-muted-foreground">/</span>
-            {last ? (
-              <span aria-current="page" className="truncate">{part}</span>
+            {part.to === undefined ? (
+              <span aria-current="page" className="truncate">{part.label}</span>
             ) : (
-              <button type="button" className="truncate text-muted-foreground outline-offset-4 transition-colors hover:text-foreground focus-visible:outline-2" onClick={() => open(crumbs.slice(1, index + 1).join("/"))}>
-                {part}
+              <button type="button" className="truncate text-muted-foreground outline-offset-4 transition-colors hover:text-foreground focus-visible:outline-2" onClick={() => open(part.to!)}>
+                {part.label}
               </button>
             )}
           </span>
@@ -105,9 +117,16 @@ function Workspace({ onSignOut, onSignedOut }: { onSignOut: () => void; onSigned
 
   const nav = (
     <>
-      <button type="button" className={cornerLink} aria-current={tab === "files" ? "page" : undefined} onClick={() => setTab("files")}>
-        Files
-      </button>
+      {tab === "files" && (
+        <DropdownMenu>
+          <DropdownMenuTrigger className={cornerLink} aria-label="New">
+            +
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <AreaActions newFolder={() => files.current?.newFolder()} upload={() => files.current?.upload()} />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       <button type="button" className={cornerLink} aria-current={tab === "links" ? "page" : undefined} onClick={() => setTab("links")}>
         Links
       </button>
@@ -117,23 +136,26 @@ function Workspace({ onSignOut, onSignedOut }: { onSignOut: () => void; onSigned
     </>
   )
 
-  const titleActions = tab === "files" && (
-    <>
-      <Button variant="outline" onClick={() => files.current?.newFolder()}>
-        <FolderPlus aria-hidden />
-        New folder
-      </Button>
-      <Button onClick={() => files.current?.upload()}>
-        <Upload aria-hidden />
-        Upload
-      </Button>
-    </>
-  )
-
   return (
-    <TaskShell title="NAS" actions={nav} crumb={crumb} titleActions={titleActions} wide>
+    <TaskShell title="NAS" home="/" actions={nav} crumb={crumb} titleHidden fill={tab === "files"} wide>
       {tab === "files" ? <Files path={path} open={open} handle={files} onSignedOut={onSignedOut} /> : <Links onSignedOut={onSignedOut} />}
     </TaskShell>
+  )
+}
+
+/** New folder and Upload: the + menu top right and a right click on the list. */
+function AreaActions({ newFolder, upload }: { newFolder: () => void; upload: () => void }) {
+  return (
+    <>
+      <DropdownMenuItem onClick={newFolder}>
+        <FolderPlus aria-hidden />
+        New folder
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={upload}>
+        <Upload aria-hidden />
+        Upload
+      </DropdownMenuItem>
+    </>
   )
 }
 
@@ -146,6 +168,8 @@ function Files({ path, open, handle, onSignedOut }: { path: string; open: (next:
   const [naming, setNaming] = useState<{ mode: "folder" } | { mode: "rename"; entry: Entry } | null>(null)
   const [sharing, setSharing] = useState<Entry | null>(null)
   const [deleting, setDeleting] = useState<Entry | null>(null)
+  // The row a right click landed on, or null for the list itself. Kept after the menu closes, so it does not change while it fades.
+  const [target, setTarget] = useState<Entry | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const nextKey = useRef(0)
 
@@ -160,7 +184,7 @@ function Files({ path, open, handle, onSignedOut }: { path: string; open: (next:
 
   useEffect(reload, [reload])
 
-  // The title row's buttons live in Workspace and act through this handle.
+  // The + menu lives in Workspace and acts through this handle.
   useEffect(() => {
     handle.current = { newFolder: () => setNaming({ mode: "folder" }), upload: () => input.current?.click() }
     return () => {
@@ -215,105 +239,125 @@ function Files({ path, open, handle, onSignedOut }: { path: string; open: (next:
 
   const contentUrl = (entry: Entry, download = false) => `/api/files/content?path=${encodeURIComponent(joinPath(path, entry.name))}${download ? "&dl=1" : ""}`
 
+  // A right click or a long press: the menu is for the row under it, or for the list.
+  function aim(at: EventTarget) {
+    const row = (at as HTMLElement).closest<HTMLElement>("[data-entry]")
+    setTarget(row ? (entries?.find(entry => entry.name === row.dataset.entry) ?? null) : null)
+  }
+
+  const rowActions = (entry: Entry) => (
+    <>
+      {entry.type === "file" && <DropdownMenuItem render={<a href={contentUrl(entry, true)} />}>Download</DropdownMenuItem>}
+      <DropdownMenuItem onClick={() => setSharing(entry)}>Share</DropdownMenuItem>
+      <DropdownMenuItem onClick={() => setNaming({ mode: "rename", entry })}>Rename</DropdownMenuItem>
+      <DropdownMenuItem onClick={() => setDeleting(entry)}>Delete</DropdownMenuItem>
+    </>
+  )
+
+  // The whole page between the corners is the list's area: a right click anywhere on it opens the menu.
   return (
-    <section
-      aria-label="Files"
-      className={dragging ? "rounded-surface bg-muted/50" : undefined}
-      onDragOver={event => {
-        if (!event.dataTransfer.types.includes("Files")) return
-        event.preventDefault()
-        setDragging(true)
-      }}
-      onDragLeave={event => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false)
-      }}
-      onDrop={event => {
-        event.preventDefault()
-        setDragging(false)
-        void send(event.dataTransfer.files)
-      }}
-    >
-      <input
-        ref={input}
-        type="file"
-        multiple
-        hidden
-        onChange={event => {
-          void send(event.target.files)
-          event.target.value = ""
+    <ContextMenu>
+      <ContextMenuTrigger
+        render={<section aria-label="Files" />}
+        className={`flex-1 ${dragging ? "bg-muted/50" : ""}`}
+        onContextMenuCapture={event => aim(event.target)}
+        onTouchStartCapture={event => aim(event.target)}
+        onDragOver={event => {
+          if (!event.dataTransfer.types.includes("Files")) return
+          event.preventDefault()
+          setDragging(true)
         }}
-      />
+        onDragLeave={event => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false)
+        }}
+        onDrop={event => {
+          event.preventDefault()
+          setDragging(false)
+          void send(event.dataTransfer.files)
+        }}
+      >
+        <div className={`mx-auto w-full px-5 pt-30 pb-25 ${pageWidth(true)}`}>
+          <input
+            ref={input}
+            type="file"
+            multiple
+            hidden
+            onChange={event => {
+              void send(event.target.files)
+              event.target.value = ""
+            }}
+          />
 
-      {uploads.length > 0 && (
-        <ul aria-label="Uploading" className="mb-4 flex flex-col gap-2">
-          {uploads.map(u => (
-            <li key={u.key} className="flex items-center justify-between gap-4 text-caption text-muted-foreground">
-              <span className="truncate">{u.name}</span>
-              <span className="tabular-nums">{Math.round(u.progress * 100)}%</span>
-            </li>
-          ))}
-        </ul>
-      )}
+          {uploads.length > 0 && (
+            <ul aria-label="Uploading" className="mb-4 flex flex-col gap-2">
+              {uploads.map(u => (
+                <li key={u.key} className="flex items-center justify-between gap-4 text-caption text-muted-foreground">
+                  <span className="truncate">{u.name}</span>
+                  <span className="tabular-nums">{Math.round(u.progress * 100)}%</span>
+                </li>
+              ))}
+            </ul>
+          )}
 
-      {entries && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead className="hidden text-right sm:table-cell">Size</TableHead>
-              <TableHead className="hidden text-right md:table-cell">Modified</TableHead>
-              <TableHead className="w-10"><span className="sr-only">Actions</span></TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {entries.length === 0 && (
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">Empty folder</TableCell>
-              </TableRow>
-            )}
-            {entries.map(entry => (
-              <TableRow key={entry.name}>
-                <TableCell className="max-w-0 w-full">
-                  {entry.type === "folder" ? (
-                    <button type="button" className="flex w-full items-center gap-3 text-left" onClick={() => open(joinPath(path, entry.name))}>
-                      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center">
-                        <Folder className="size-4 text-muted-foreground" />
-                      </span>
-                      <span className="truncate">{entry.name}</span>
-                    </button>
-                  ) : (
-                    <a className="flex items-center gap-3" href={contentUrl(entry)} target="_blank" rel="noreferrer">
-                      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center">
-                        {entry.thumb ? (
-                          <img src={`/api/files/thumb?path=${encodeURIComponent(joinPath(path, entry.name))}`} alt="" loading="lazy" className="max-h-full max-w-full" />
-                        ) : (
-                          <File className="size-4 text-muted-foreground" />
-                        )}
-                      </span>
-                      <span className="truncate">{entry.name}</span>
-                    </a>
-                  )}
-                </TableCell>
-                <TableCell className="hidden text-right whitespace-nowrap text-muted-foreground tabular-nums sm:table-cell">{formatSize(entry.size)}</TableCell>
-                <TableCell className="hidden text-right whitespace-nowrap text-muted-foreground tabular-nums md:table-cell">{formatDate(entry.modified)}</TableCell>
-                <TableCell>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={`Actions for ${entry.name}`} />}>
-                      <MoreHorizontal aria-hidden />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      {entry.type === "file" && <DropdownMenuItem render={<a href={contentUrl(entry, true)} />}>Download</DropdownMenuItem>}
-                      <DropdownMenuItem onClick={() => setSharing(entry)}>Share</DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setNaming({ mode: "rename", entry })}>Rename</DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setDeleting(entry)}>Delete</DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+          {entries && (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead className="hidden text-right sm:table-cell">Size</TableHead>
+                  <TableHead className="hidden text-right md:table-cell">Modified</TableHead>
+                  <TableHead className="w-10"><span className="sr-only">Actions</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {entries.length === 0 && (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">Empty folder</TableCell>
+                  </TableRow>
+                )}
+                {entries.map(entry => (
+                  <TableRow key={entry.name} data-entry={entry.name}>
+                    <TableCell className="max-w-0 w-full">
+                      {entry.type === "folder" ? (
+                        <button type="button" className="flex w-full items-center gap-3 text-left" onClick={() => open(joinPath(path, entry.name))}>
+                          <span aria-hidden className="flex size-10 shrink-0 items-center justify-center">
+                            <Folder className="size-4 text-muted-foreground" />
+                          </span>
+                          <span className="truncate">{entry.name}</span>
+                        </button>
+                      ) : (
+                        <a className="flex items-center gap-3" href={contentUrl(entry)} target="_blank" rel="noreferrer">
+                          <span aria-hidden className="flex size-10 shrink-0 items-center justify-center">
+                            {entry.thumb ? (
+                              <img src={`/api/files/thumb?path=${encodeURIComponent(joinPath(path, entry.name))}`} alt="" loading="lazy" className="max-h-full max-w-full" />
+                            ) : (
+                              <File className="size-4 text-muted-foreground" />
+                            )}
+                          </span>
+                          <span className="truncate">{entry.name}</span>
+                        </a>
+                      )}
+                    </TableCell>
+                    <TableCell className="hidden text-right whitespace-nowrap text-muted-foreground tabular-nums sm:table-cell">{formatSize(entry.size)}</TableCell>
+                    <TableCell className="hidden text-right whitespace-nowrap text-muted-foreground tabular-nums md:table-cell">{formatDate(entry.modified)}</TableCell>
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={`Actions for ${entry.name}`} />}>
+                          <MoreHorizontal aria-hidden />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">{rowActions(entry)}</DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        {target ? rowActions(target) : <AreaActions newFolder={() => setNaming({ mode: "folder" })} upload={() => input.current?.click()} />}
+      </ContextMenuContent>
 
       <NameDialog
         key={naming ? (naming.mode === "rename" ? `rename:${naming.entry.name}` : "folder") : "closed"}
@@ -332,7 +376,7 @@ function Files({ path, open, handle, onSignedOut }: { path: string; open: (next:
         onClose={() => setDeleting(null)}
         onConfirm={() => (deleting ? remove(deleting) : Promise.resolve())}
       />
-    </section>
+    </ContextMenu>
   )
 }
 
