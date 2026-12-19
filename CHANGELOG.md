@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.0](https://github.com/zyx-tw/nas/compare/v0.1.0...v0.2.0) (2026-12-19)
+
+
+### Features
+
+* **home:** no title row, root is NAS, New folder and Upload on right click ([#57](https://github.com/zyx-tw/nas/issues/57)) ([9f2d212](https://github.com/zyx-tw/nas/commit/9f2d212eef71b4fbb61ace22c693199f90afc7e9))
+
+
+### Bug fixes
+
+* **copy:** English UI says Login and Logout ([#55](https://github.com/zyx-tw/nas/issues/55)) ([f5bf563](https://github.com/zyx-tw/nas/commit/f5bf563cbce60da728e9a796ea0a2eb51c28fe54))
+* **corners:** keep the top corners fixed over a solid band on pages that scroll ([#52](https://github.com/zyx-tw/nas/issues/52)) ([c1e03c6](https://github.com/zyx-tw/nas/commit/c1e03c6c08e14a71d90b725696565369f6c0499e))
+* **corners:** scroll the corners away instead of a fixed edge fade ([#50](https://github.com/zyx-tw/nas/issues/50)) ([d84e634](https://github.com/zyx-tw/nas/commit/d84e6345fc0a026dd91f80e23d5c3efa3a013327))
+
 ## [0.1.0](https://github.com/zyx-tw/nas/compare/v0.1.0...v0.1.0) (2026-12-10)
 
 
