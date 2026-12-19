@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject } from "react"
-import { Copy, File, Folder, FolderPlus, MoreHorizontal, Upload, X } from "lucide-react"
+import { File, Folder, FolderPlus, MoreHorizontal, Upload, X } from "lucide-react"
 import { toast } from "sonner"
 import { cornerLink } from "@/components/corners"
 import { TaskShell, pageWidth } from "@/components/task-shell"
-import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/confirm-dialog"
+import { TableEmpty } from "@/components/empty-state"
 import { Button } from "@/components/ui/button"
+import { CopyButton } from "@/components/ui/copy-button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -33,6 +35,10 @@ async function copy(text: string) {
   } catch {
     toast.error("Could not copy")
   }
+}
+
+function copyFailed() {
+  toast.error("Could not copy")
 }
 
 function expiry(share: Share) {
@@ -371,10 +377,10 @@ function Files({ path, open, handle, onSignedOut }: { path: string; open: (next:
       <ShareDialog key={sharing?.name ?? "none"} path={sharing ? joinPath(path, sharing.name) : null} name={sharing?.name ?? ""} onClose={() => setSharing(null)} onError={fail} />
       <ConfirmDialog
         open={deleting !== null}
+        onOpenChange={open => !open && setDeleting(null)}
         title={`Delete ${deleting?.name ?? ""}?`}
-        confirm="Delete"
-        onClose={() => setDeleting(null)}
-        onConfirm={() => (deleting ? remove(deleting) : Promise.resolve())}
+        confirmLabel="Delete"
+        onConfirm={() => (deleting ? remove(deleting) : undefined)}
       />
     </ContextMenu>
   )
@@ -477,9 +483,7 @@ function ShareDialog({ path, name, onClose, onError }: { path: string | null; na
                   <p className="truncate font-mono text-caption">{share.url}</p>
                   <p className="text-caption text-muted-foreground">{share.expiresAt === null ? "Never expires" : `Expires ${expiry(share)}`}, {share.downloads} downloads</p>
                 </div>
-                <Button variant="ghost" size="icon" aria-label="Copy" title="Copy" onClick={() => void copy(share.url)}>
-                  <Copy aria-hidden />
-                </Button>
+                <CopyButton title="Copy" value={share.url} onError={copyFailed} />
                 <Button variant="ghost" size="icon" aria-label="Revoke" title="Revoke" onClick={() => setRevoking(share)}>
                   <X aria-hidden />
                 </Button>
@@ -501,7 +505,7 @@ function ShareDialog({ path, name, onClose, onError }: { path: string | null; na
             <Button onClick={create} disabled={busy}>Create link</Button>
           </div>
         </div>
-        <ConfirmDialog open={revoking !== null} title="Revoke this link?" confirm="Revoke" onClose={() => setRevoking(null)} onConfirm={() => (revoking ? revoke(revoking) : Promise.resolve())} />
+        <ConfirmDialog open={revoking !== null} onOpenChange={open => !open && setRevoking(null)} title="Revoke this link?" confirmLabel="Revoke" onConfirm={() => (revoking ? revoke(revoking) : undefined)} />
       </DialogContent>
     </Dialog>
   )
@@ -547,9 +551,7 @@ function Links({ onSignedOut }: { onSignedOut: () => void }) {
         </TableHeader>
         <TableBody>
           {shares.length === 0 && (
-            <TableRow className="hover:bg-transparent">
-              <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">No links</TableCell>
-            </TableRow>
+            <TableEmpty noun="links" colSpan={4} />
           )}
           {shares.map(share => (
             <TableRow key={share.id} className={share.active ? undefined : "text-muted-foreground"}>
@@ -560,9 +562,7 @@ function Links({ onSignedOut }: { onSignedOut: () => void }) {
               <TableCell className="hidden text-right tabular-nums md:table-cell">{share.downloads}</TableCell>
               <TableCell>
                 <div className="flex justify-end gap-1">
-                  <Button variant="ghost" size="icon" aria-label="Copy" title="Copy" disabled={!share.active} onClick={() => void copy(share.url)}>
-                    <Copy aria-hidden />
-                  </Button>
+                  <CopyButton title="Copy" value={share.url} disabled={!share.active} onError={copyFailed} />
                   <Button variant="ghost" size="icon" aria-label="Revoke" title="Revoke" onClick={() => setRevoking(share)}>
                     <X aria-hidden />
                   </Button>
@@ -572,43 +572,7 @@ function Links({ onSignedOut }: { onSignedOut: () => void }) {
           ))}
         </TableBody>
       </Table>
-      <ConfirmDialog open={revoking !== null} title="Revoke this link?" confirm="Revoke" onClose={() => setRevoking(null)} onConfirm={() => (revoking ? revoke(revoking) : Promise.resolve())} />
+      <ConfirmDialog open={revoking !== null} onOpenChange={open => !open && setRevoking(null)} title="Revoke this link?" confirmLabel="Revoke" onConfirm={() => (revoking ? revoke(revoking) : undefined)} />
     </section>
-  )
-}
-
-function ConfirmDialog({ open, title, confirm, onClose, onConfirm }: {
-  open: boolean
-  title: string
-  confirm: string
-  onClose: () => void
-  onConfirm: () => Promise<void>
-}) {
-  const [busy, setBusy] = useState(false)
-
-  async function run() {
-    setBusy(true)
-    try {
-      await onConfirm()
-      onClose()
-    } catch {
-      // The caller already showed a toast; stay open for a retry.
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <AlertDialog open={open} onOpenChange={next => !next && !busy && onClose()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="break-all">{title}</AlertDialogTitle>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-          <Button variant="destructive" disabled={busy} onClick={run}>{confirm}</Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   )
 }
