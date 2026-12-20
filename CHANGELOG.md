@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/zyx-tw/nas/compare/v0.3.1...v0.4.0) (2026-12-20)
+
+
+### Features
+
+* the splat view fills the window under floating corners ([#64](https://github.com/zyx-tw/nas/issues/64)) ([588471e](https://github.com/zyx-tw/nas/commit/588471e2a613e61e93299a9675ecd2a6be374659))
+
 ## [0.3.1](https://github.com/zyx-tw/nas/compare/v0.3.0...v0.3.1) (2026-12-20)
 
 
