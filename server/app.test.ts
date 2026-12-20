@@ -58,7 +58,7 @@ const share = async (path: string, days: number | null = 30) => (await body(post
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "nas-test-"))
   mkdirSync(join(dir, "dist/assets"), { recursive: true })
-  writeFileSync(join(dir, "dist/index.html"), "<!doctype html><title>NAS</title>")
+  writeFileSync(join(dir, "dist/index.html"), "<!doctype html><title>NAS</title><script>1</script>")
   writeFileSync(join(dir, "dist/assets/app.js"), "console.log(1)")
   const config = loadConfig({ NAS_DATA: join(dir, "data"), NAS_DIST: join(dir, "dist"), NAS_ORIGIN: NAS, NAS_SHARE_ORIGIN: SHARE, NAS_AUTH_ORIGIN: AUTH })
   const gate = createGate({ authOrigin: AUTH, app: "nas", origin: NAS, publicKey: await exportJWK(pair.publicKey), liveCacheMs: 0 }, authFetch)
@@ -110,7 +110,12 @@ describe("hosts and auth", () => {
     expect((await callback(token, state)).status).toBe(403)
   })
   test("the app page lets the splat viewer run WebAssembly and blob workers, and talks only to itself", async () => {
-    const csp = (await req(NAS, "/")).headers.get("content-security-policy")!
+    const page = await req(NAS, "/")
+    const csp = page.headers.get("content-security-policy")!
+    const nonce = /'nonce-([^']+)'/.exec(csp)![1]
+    expect(await page.text()).toContain(`<script nonce="${nonce}"`)
+    expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/)
+    expect((await req(NAS, "/")).headers.get("content-security-policy")).not.toContain(nonce)
     expect(csp).toContain("'wasm-unsafe-eval'")
     expect(csp).toContain("worker-src 'self' blob:")
     expect(csp).toContain("connect-src 'self';")
