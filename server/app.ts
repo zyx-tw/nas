@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto"
 import { mkdirSync } from "node:fs"
 import { lstat } from "node:fs/promises"
 import { join } from "node:path"
@@ -12,7 +13,9 @@ import { cleanRel, within } from "./paths"
 import { createShares } from "./shares"
 
 // Maple Mono NF CN comes from ui.zyx.tw, the design system's font host.
-const APP_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://ui.zyx.tw; font-src 'self' https://ui.zyx.tw; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+// The page's one inline script (the theme) runs by a nonce made for each response.
+// The splat viewer (Spark) compiles WebAssembly and starts its workers from blob: URLs.
+const appCsp = (nonce: string) => `default-src 'self'; script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://ui.zyx.tw; font-src 'self' https://ui.zyx.tw; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`
 
 export function createApp(config: Config, testGate?: Gate) {
   for (const dir of [config.data, config.root, config.tmp]) mkdirSync(dir, { recursive: true })
@@ -38,12 +41,16 @@ export function createApp(config: Config, testGate?: Gate) {
     const asset = rel.startsWith("assets/") || /^[\w.-]+\.(ico|png|svg|webmanifest)$/.test(rel)
     const path = asset ? join(config.dist, rel) : join(config.dist, "index.html")
     if (!within(config.dist, path) || !(await lstat(path).then(s => s.isFile(), () => false))) throw new HttpError(404)
+    const nonce = randomBytes(16).toString("base64")
     const headers = new Headers({
-      "content-security-policy": APP_CSP,
+      "content-security-policy": appCsp(nonce),
       "x-content-type-options": "nosniff",
       "cache-control": rel.startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache",
     })
-    return new Response(Bun.file(path), { headers })
+    if (asset) return new Response(Bun.file(path), { headers })
+    headers.set("content-type", "text/html; charset=utf-8")
+    const html = (await Bun.file(path).text()).replaceAll("<script", `<script nonce="${nonce}"`)
+    return new Response(html, { headers })
   }
 
   async function route(req: Request, ip: string): Promise<Response> {

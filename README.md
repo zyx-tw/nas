@@ -19,6 +19,7 @@ You keep your files on your own server and open them from any browser. You send 
 - **Share a link**: `s.zyx.tw/<id>` opens the file itself in the browser, or a plain folder list.
 - **Revoke a link**: a revoked or expired link gives the same 404 as an unknown one.
 - **Stream big files**: uploads go straight to disk, and downloads support ranges.
+- **Open a Gaussian splat**: a `.ply`, `.spz`, `.sog`, `.splat` or `.ksplat` file opens in a 3D viewer in the page. Drag to turn, pinch or scroll to zoom. The file never leaves the drive.
 
 ## Quick start
 
