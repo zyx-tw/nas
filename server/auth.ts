@@ -15,12 +15,13 @@ const NEXT_SECONDS = 300
 
 /**
  * The page to return to after sign-in, or null. Only this app's own page counts:
- * `/` or `/?query`, no backslash, no whitespace or control characters, so it
+ * `/` or `/?query` in plain URL characters (no backslash or whitespace), so it
  * can never name another host (`//evil`, `/\\evil`, `https://...`).
  */
 export function safeNext(value: string | null | undefined, origin: string): string | null {
   if (!value || value.length > 2048) return null
-  if (!/^\/(\?[^\\\s\x00-\x1f\x7f]*)?$/.test(value)) return null
+  // Only the characters a browser leaves unescaped in a query: no backslash, space, control or raw non-ASCII.
+  if (!/^\/(\?[\w%&=+.,~:@!$'()*;/?[\]-]*)?$/.test(value)) return null
   try {
     const url = new URL(value, origin)
     if (url.origin !== new URL(origin).origin || url.pathname !== "/") return null
@@ -73,6 +74,15 @@ export function createAuth(config: Config, db: Db, gate: Gate) {
   const nextCookie = (value: string, maxAge: number) =>
     `${NEXT_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`
 
+  /** The checked return path from the cookie `start` set, or null when it is missing, malformed or refused. */
+  function readNext(req: Request) {
+    try {
+      return safeNext(decodeURIComponent(cookies(req).get(NEXT_COOKIE) ?? ""), config.origin)
+    } catch {
+      return null
+    }
+  }
+
   /** The gate's redirect to auth.zyx.tw, plus the checked page to come back to (`?next=`), kept in a short cookie. */
   function start(req: Request): Response {
     const res = gate.start()
@@ -122,12 +132,7 @@ export function createAuth(config: Config, db: Db, gate: Gate) {
     db.query("delete from sessions where expires_at < ?").run(now)
     db.query("insert into sessions (token_hash, sid, created_at, expires_at) values (?, ?, ?, ?)").run(sha256(token), grant.sid, now, expires)
     log("auth.login")
-    let next: string | null = null
-    try {
-      next = safeNext(decodeURIComponent(cookies(req).get(NEXT_COOKIE) ?? ""), config.origin)
-    } catch {
-      next = null
-    }
+    const next = readNext(req)
     const headers = new Headers({ location: next ?? "/", "cache-control": "no-store" })
     headers.append("set-cookie", cookie(SESSION_COOKIE, token, Math.floor((expires - now) / 1000)))
     headers.append("set-cookie", nextCookie("", 0))
