@@ -8,17 +8,16 @@ import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark"
 
 // Where the scene starts: at the source camera, the way single-photo methods such as SHARP
 // save it (OpenCV axes: the camera at the origin, looking down +z, with y pointing down).
-// The field of view is a typical phone photo's; the view fits it inside the screen.
-const SOURCE_FOV = { horizontal: 60, vertical: 47 }
+// The view spans a typical phone photo's width (60 degrees), so the frame's broken edges stay off screen.
+const SOURCE_FOV = 60
 // How far the camera may turn away from the start, in radians, before the view stops.
-const TURN = { side: 0.5, updown: 0.35 }
+const TURN = { side: 0.3, updown: 0.2 }
 
 type Status = { state: "loading"; got: number; total: number } | { state: "ready" } | { state: "failed" }
 
+// The vertical field of view that shows the photo's full width on this screen.
 function fitFov(aspect: number) {
-  const tan = (deg: number) => Math.tan((deg * Math.PI) / 360)
-  const vertical = Math.max(tan(SOURCE_FOV.vertical), tan(SOURCE_FOV.horizontal) / aspect)
-  return (Math.atan(vertical) * 360) / Math.PI
+  return (Math.atan(Math.tan((SOURCE_FOV * Math.PI) / 360) / aspect) * 360) / Math.PI
 }
 
 // The median depth in front of the camera, from every 64th splat: the point the camera turns around.
@@ -90,6 +89,9 @@ export default function SplatView({ path, reset }: { path: string; reset: number
     observer.observe(element)
 
     function startView(depth: number) {
+      // Without damping, one update() spends the spin and pan left from the last drag, so they cannot move the start view.
+      controls.enableDamping = false
+      controls.update()
       controls.minAzimuthAngle = -Infinity
       controls.maxAzimuthAngle = Infinity
       controls.minPolarAngle = 0
@@ -103,9 +105,10 @@ export default function SplatView({ path, reset }: { path: string; reset: number
       controls.maxAzimuthAngle = azimuth + TURN.side
       controls.minPolarAngle = polar - TURN.updown
       controls.maxPolarAngle = polar + TURN.updown
-      controls.minDistance = depth * 0.25
-      controls.maxDistance = depth * 1.6
+      controls.minDistance = depth * 0.4
+      controls.maxDistance = depth * 1.3
       controls.update()
+      controls.enableDamping = true
     }
 
     const name = path.split("/").pop()!

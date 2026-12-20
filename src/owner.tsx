@@ -143,7 +143,7 @@ function Workspace({ onSignOut, onSignedOut }: { onSignOut: () => void; onSigned
           <SplatView path={view} reset={reset} />
         </Suspense>
         <p className="pointer-events-none fixed inset-x-3 bottom-12 text-center text-caption text-muted-foreground">
-          Drag to turn, pinch to zoom. A splat from 1 photo breaks up far from the start view.
+          <span className="bg-background/80 px-2">Drag to turn, pinch to zoom. A splat from 1 photo breaks up far from the start view.</span>
         </p>
       </TaskShell>
     )
