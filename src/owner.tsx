@@ -142,9 +142,6 @@ function Workspace({ onSignOut, onSignedOut }: { onSignOut: () => void; onSigned
         <Suspense>
           <SplatView path={view} reset={reset} />
         </Suspense>
-        <p className="pointer-events-none fixed inset-x-0 bottom-12 mx-auto max-w-md px-3 text-center text-caption text-muted-foreground">
-          <span className="bg-background/80 px-2">Made from 1 photo, so far views break up.</span>
-        </p>
       </TaskShell>
     )
   }
