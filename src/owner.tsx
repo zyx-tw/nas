@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent, type RefObject } from "react"
 import { File, Folder, FolderPlus, MoreHorizontal, Upload, X } from "lucide-react"
 import { toast } from "sonner"
-import { cornerLink } from "@/components/corners"
+import { BottomCorners, LegalLinks, TopCorners, cornerLink } from "@/components/corners"
 import { TaskShell, pageWidth } from "@/components/task-shell"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { TableEmpty } from "@/components/empty-state"
@@ -116,34 +116,37 @@ function Workspace({ onSignOut, onSignedOut }: { onSignOut: () => void; onSigned
   if (view !== null) {
     const parts = view.split("/")
     const folder = parts.slice(0, -1).join("/")
+    // The view fills the window and the four corners float over it, with no band: see over-media in index.css.
     return (
-      <TaskShell
-        title={parts[parts.length - 1]}
-        home="/"
-        titleHidden
-        fill
-        wide
-        crumb={
+      <>
+        <TopCorners
+          home="/"
+          className="over-media"
+          crumb={
           <nav aria-label="Path" className="flex min-w-0 max-w-[calc(100vw-16rem)] items-center gap-2 overflow-hidden whitespace-nowrap">
             <span aria-hidden className="text-muted-foreground">/</span>
             <span aria-current="page" className="truncate">{parts[parts.length - 1]}</span>
           </nav>
         }
-        actions={
-          <>
-            <button type="button" className={cornerLink} onClick={() => setReset(n => n + 1)}>
-              Reset
-            </button>
-            <button type="button" className={cornerLink} onClick={() => open(folder)}>
-              Close
-            </button>
-          </>
-        }
-      >
-        <Suspense>
-          <SplatView path={view} reset={reset} />
-        </Suspense>
-      </TaskShell>
+          nav={
+            <nav aria-label="Task actions" className="flex items-center gap-4">
+              <button type="button" className={cornerLink} onClick={() => setReset(n => n + 1)}>
+                Reset
+              </button>
+              <button type="button" className={cornerLink} onClick={() => open(folder)}>
+                Close
+              </button>
+            </nav>
+          }
+        />
+        <main>
+          <h1 className="sr-only">{parts[parts.length - 1]}</h1>
+          <Suspense>
+            <SplatView path={view} reset={reset} />
+          </Suspense>
+        </main>
+        <BottomCorners links={<LegalLinks />} className="over-media" />
+      </>
     )
   }
 

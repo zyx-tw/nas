@@ -1,2 +1,17 @@
 @import "./base.css";
 @import "./zyx-theme.css";
+
+/*
+ * Corners over a picture that fills the window (the splat viewer): no band,
+ * no new color. The text keeps its usual ink and gets a soft halo of the page
+ * color, so it reads on light and dark parts of the picture alike.
+ */
+.over-media {
+  text-shadow:
+    0 0 2px var(--background),
+    0 0 4px var(--background),
+    0 0 8px var(--background);
+}
+.over-media svg {
+  filter: drop-shadow(0 0 2px var(--background)) drop-shadow(0 0 4px var(--background));
+}
