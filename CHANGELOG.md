@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/zyx-tw/nas/compare/v0.3.0...v0.3.1) (2026-12-20)
+
+
+### Bug fixes
+
+* **auth:** keep the deep link through sign-in ([#62](https://github.com/zyx-tw/nas/issues/62)) ([729069f](https://github.com/zyx-tw/nas/commit/729069fc6d331c2382b5a0a52583e67d6b02949a))
+
 ## [0.3.0](https://github.com/zyx-tw/nas/compare/v0.2.0...v0.3.0) (2026-12-20)
 
 
