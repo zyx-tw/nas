@@ -63,7 +63,8 @@ export function OwnerApp() {
 
   // Signed out: go straight to auth.zyx.tw, which posts back to /auth/callback. There is no sign-in screen here.
   useEffect(() => {
-    if (me && !me.authenticated) window.location.replace("/auth/start")
+    // A deep link (?path= or ?view=) rides along; the server checks it and lands there after sign-in.
+    if (me && !me.authenticated) window.location.replace(window.location.search ? `/auth/start?next=${encodeURIComponent("/" + window.location.search)}` : "/auth/start")
   }, [me])
 
   // Signing out here alone would let Sign in come straight back through auth.zyx.tw,
