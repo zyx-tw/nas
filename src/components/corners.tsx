@@ -1,11 +1,16 @@
 import type * as React from "react"
 
-import { type At, CornerScope, CornerTip } from "./corner-tip"
+import {
+  type At,
+  CornerScope,
+  CornerTip,
+  useColumnUnderCorners,
+} from "./corner-tip"
 import { ZyxMark } from "./zyx-mark"
 
 import { cn } from "../lib/utils"
 
-export { CornerTip }
+export { CornerTip, useColumnUnderCorners }
 
 /*
  * The frame every zyx.tw site shares: the logo top left, the page nav top
@@ -120,10 +125,13 @@ export function TopCorners({
   const corner = className
   return (
     /* A solid band of the page color, never a fade, keeps the fixed corners
-       readable over the content scrolling under them. */
+       readable over the content scrolling under them: the gutter, a line and
+       the gutter again (ui.zyx.tw's h-corner-band). */
     <header
       data-slot="corner-band"
-      className={cn(scrolls && "fixed inset-x-0 top-0 z-50 h-12 bg-background")}
+      className={cn(
+        scrolls && "fixed inset-x-0 top-0 z-50 h-corner-band bg-background"
+      )}
     >
       <Corner at="top-left" className={cn(crumb ? "gap-2" : undefined, corner)}>
         <CornerTip tip={markTip}>
