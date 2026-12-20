@@ -126,6 +126,46 @@ describe("hosts and auth", () => {
     expect(res.status).toBe(302)
     expect(res.headers.get("location")).toStartWith(`${AUTH}/authorize?app=nas&state=`)
   })
+  test("a deep link survives sign-in: start keeps it, the callback lands on it", async () => {
+    const next = "/?view=Projects%2Fx%2Ffile.sog"
+    const start = await req(NAS, `/auth/start?next=${encodeURIComponent(next)}`, { auth: false })
+    expect(start.status).toBe(302)
+    const kept = start.headers.getSetCookie().find(c => c.startsWith("nas_next="))!
+    expect(kept).toContain("Max-Age=300")
+    expect(kept).toContain("HttpOnly")
+    const state = "n".repeat(32)
+    authLive.add("sid-new")
+    const res = await req(NAS, "/auth/callback", {
+      method: "POST",
+      auth: false,
+      headers: { origin: AUTH, cookie: `__Host-gate_state=${state}; ${kept.split(";")[0]}`, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token: await authToken(state) }).toString(),
+    })
+    expect(res.status).toBe(303)
+    expect(res.headers.get("location")).toBe(next)
+    expect(res.headers.getSetCookie().some(c => c.startsWith("nas_next=;") && c.includes("Max-Age=0"))).toBe(true)
+  })
+  test("start refuses a return path to another host and clears any old one", async () => {
+    for (const bad of ["//evil.test", "/\\evil.test", "https://evil.test/", "http://nas.test/?path=a", "/api/files", "/?a=1 b", "javascript:alert(1)", "/?" + "x".repeat(3000)]) {
+      const res = await req(NAS, `/auth/start?next=${encodeURIComponent(bad)}`, { auth: false })
+      expect(res.status).toBe(302)
+      expect(res.headers.getSetCookie().find(c => c.startsWith("nas_next="))).toStartWith("nas_next=;")
+    }
+  })
+  test("the callback ignores a planted return path and lands on /", async () => {
+    for (const planted of ["%2F%2Fevil.test", "https%3A%2F%2Fevil.test", "%E0%A4%A"]) {
+      const state = crypto.randomUUID().replaceAll("-", "")
+      authLive.add("sid-new")
+      const res = await req(NAS, "/auth/callback", {
+        method: "POST",
+        auth: false,
+        headers: { origin: AUTH, cookie: `__Host-gate_state=${state}; nas_next=${planted}`, "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ token: await authToken(state) }).toString(),
+      })
+      expect(res.status).toBe(303)
+      expect(res.headers.get("location")).toBe("/")
+    }
+  })
   test("an oversized json body is refused before it fills memory", async () => {
     const big = "x".repeat(65 * 1024)
     const declared = await req(NAS, "/api/files/folder", { method: "POST", body: big })

@@ -68,7 +68,7 @@ export function createApp(config: Config, testGate?: Gate) {
     if (host !== nasHost) throw new HttpError(421)
 
     // Sign-in at auth.zyx.tw; the callback checks its own Origin (auth.zyx.tw).
-    if (url.pathname === "/auth/start" && req.method === "GET") return auth.start()
+    if (url.pathname === "/auth/start" && req.method === "GET") return auth.start(req)
     if (url.pathname === "/auth/callback") return auth.callback(req, ip)
 
     if (url.pathname.startsWith("/api/")) {
