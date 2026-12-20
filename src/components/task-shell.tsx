@@ -1,7 +1,12 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { BottomCorners, LegalLinks, TopCorners } from "@/components/corners"
+import {
+  BottomCorners,
+  LegalLinks,
+  TopCorners,
+  useColumnUnderCorners,
+} from "@/components/corners"
 import { cn } from "@/lib/utils"
 
 /** The width of the page's column, for a page that lays itself out with `fill`. */
@@ -40,8 +45,10 @@ export function TaskShell({
   lang?: "en" | "zh-TW"
 }) {
   const chinese = lang === "zh-TW"
-  // On a page that scrolls the top corners stay fixed over a solid band
-  // and the bottom ones close the page.
+  // Where the column clears the corners (a wide screen) all four stay fixed
+  // and clear; where it runs under them the top ones sit on a solid band and
+  // the bottom ones close the page.
+  const under = useColumnUnderCorners()
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -51,7 +58,7 @@ export function TaskShell({
         {chinese ? "跳至主要內容" : "Skip to content"}
       </a>
       <TopCorners
-        scrolls
+        scrolls={under}
         home={home}
         crumb={crumb ?? "nas"}
         nav={
@@ -70,7 +77,9 @@ export function TaskShell({
         tabIndex={-1}
         className={cn(
           "mx-auto w-full flex-1 outline-none",
-          fill ? "flex flex-col" : cn("px-5 pt-30 pb-25", pageWidth(wide))
+          fill
+            ? "flex flex-col"
+            : cn("px-(--gutter) pt-30 pb-25", pageWidth(wide))
         )}
       >
         {titleHidden ? (
@@ -92,7 +101,7 @@ export function TaskShell({
         )}
         {children}
       </main>
-      <BottomCorners scrolls links={<LegalLinks />} />
+      <BottomCorners scrolls={under} links={<LegalLinks />} />
     </div>
   )
 }
