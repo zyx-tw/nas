@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/zyx-tw/nas/compare/v0.2.0...v0.3.0) (2026-12-20)
+
+
+### Features
+
+* open Gaussian splat files in a 3D viewer ([#59](https://github.com/zyx-tw/nas/issues/59)) ([b5f09df](https://github.com/zyx-tw/nas/commit/b5f09df3902b2b74344dde9ccb7925ba995c3d96))
+
 ## [0.2.0](https://github.com/zyx-tw/nas/compare/v0.1.0...v0.2.0) (2026-12-19)
 
 
