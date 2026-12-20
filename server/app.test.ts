@@ -109,6 +109,13 @@ describe("hosts and auth", () => {
     expect((await callback(token, state)).status).toBe(303)
     expect((await callback(token, state)).status).toBe(403)
   })
+  test("the app page lets the splat viewer run WebAssembly and blob workers, and talks only to itself", async () => {
+    const csp = (await req(NAS, "/")).headers.get("content-security-policy")!
+    expect(csp).toContain("'wasm-unsafe-eval'")
+    expect(csp).toContain("worker-src 'self' blob:")
+    expect(csp).toContain("connect-src 'self';")
+    expect(csp).not.toContain("'unsafe-eval'")
+  })
   test("start sends the browser to auth.zyx.tw", async () => {
     const res = await req(NAS, "/auth/start", { auth: false })
     expect(res.status).toBe(302)

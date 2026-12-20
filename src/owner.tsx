@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject } from "react"
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent, type RefObject } from "react"
 import { File, Folder, FolderPlus, MoreHorizontal, Upload, X } from "lucide-react"
 import { toast } from "sonner"
 import { cornerLink } from "@/components/corners"
@@ -16,6 +16,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ApiError, api, formatDate, formatSize, joinPath, post, uploadFile, type Entry, type Share } from "@/lib/api"
 
+// three.js and Spark load only when a splat opens.
+const SplatView = lazy(() => import("@/splat-view"))
+const SPLAT_TYPES = /\.(ply|spz|sog|splat|ksplat)$/i
+
 type Me = { authenticated: boolean; signOut: string }
 
 function failMessage(error: unknown) {
@@ -26,6 +30,11 @@ function failMessage(error: unknown) {
 
 function readPath() {
   return new URLSearchParams(window.location.search).get("path") ?? ""
+}
+
+// ?view=<path> opens a splat file in the viewer instead of the folder list.
+function readView() {
+  return new URLSearchParams(window.location.search).get("view")
 }
 
 async function copy(text: string) {
@@ -77,12 +86,15 @@ type FilesHandle = { newFolder: () => void; upload: () => void }
 function Workspace({ onSignOut, onSignedOut }: { onSignOut: () => void; onSignedOut: () => void }) {
   const [tab, setTab] = useState<"files" | "links">("files")
   const [path, setPath] = useState(readPath)
+  const [view, setView] = useState(readView)
+  const [reset, setReset] = useState(0)
   const files = useRef<FilesHandle | null>(null)
 
   useEffect(() => {
     const onPop = () => {
       setTab("files")
       setPath(readPath())
+      setView(readView())
     }
     window.addEventListener("popstate", onPop)
     return () => window.removeEventListener("popstate", onPop)
@@ -92,6 +104,49 @@ function Workspace({ onSignOut, onSignedOut }: { onSignOut: () => void; onSigned
     window.history.pushState(null, "", next ? `?path=${encodeURIComponent(next)}` : "/")
     setTab("files")
     setPath(next)
+    setView(null)
+  }
+
+  function openView(file: string) {
+    window.history.pushState(null, "", `?view=${encodeURIComponent(file)}`)
+    setView(file)
+  }
+
+  if (view !== null) {
+    const parts = view.split("/")
+    const folder = parts.slice(0, -1).join("/")
+    return (
+      <TaskShell
+        title={parts[parts.length - 1]}
+        home="/"
+        titleHidden
+        fill
+        wide
+        crumb={
+          <nav aria-label="Path" className="flex min-w-0 max-w-[calc(100vw-16rem)] items-center gap-2 overflow-hidden whitespace-nowrap">
+            <span aria-hidden className="text-muted-foreground">/</span>
+            <span aria-current="page" className="truncate">{parts[parts.length - 1]}</span>
+          </nav>
+        }
+        actions={
+          <>
+            <button type="button" className={cornerLink} onClick={() => setReset(n => n + 1)}>
+              Reset
+            </button>
+            <button type="button" className={cornerLink} onClick={() => open(folder)}>
+              Close
+            </button>
+          </>
+        }
+      >
+        <Suspense>
+          <SplatView path={view} reset={reset} />
+        </Suspense>
+        <p className="pointer-events-none fixed inset-x-3 bottom-12 text-center text-caption text-muted-foreground">
+          Drag to turn, pinch to zoom. A splat from 1 photo breaks up far from the start view.
+        </p>
+      </TaskShell>
+    )
   }
 
   // NAS, then each folder of the path, or Links. A phone keeps only the last one; the mark goes back.
@@ -144,7 +199,7 @@ function Workspace({ onSignOut, onSignedOut }: { onSignOut: () => void; onSigned
 
   return (
     <TaskShell title="NAS" home="/" actions={nav} crumb={crumb} titleHidden fill={tab === "files"} wide>
-      {tab === "files" ? <Files path={path} open={open} handle={files} onSignedOut={onSignedOut} /> : <Links onSignedOut={onSignedOut} />}
+      {tab === "files" ? <Files path={path} open={open} openView={openView} handle={files} onSignedOut={onSignedOut} /> : <Links onSignedOut={onSignedOut} />}
     </TaskShell>
   )
 }
@@ -167,7 +222,7 @@ function AreaActions({ newFolder, upload }: { newFolder: () => void; upload: () 
 
 type Upload_ = { key: number; name: string; progress: number }
 
-function Files({ path, open, handle, onSignedOut }: { path: string; open: (next: string) => void; handle: RefObject<FilesHandle | null>; onSignedOut: () => void }) {
+function Files({ path, open, openView, handle, onSignedOut }: { path: string; open: (next: string) => void; openView: (file: string) => void; handle: RefObject<FilesHandle | null>; onSignedOut: () => void }) {
   const [entries, setEntries] = useState<Entry[] | null>(null)
   const [uploads, setUploads] = useState<Upload_[]>([])
   const [dragging, setDragging] = useState(false)
@@ -332,7 +387,19 @@ function Files({ path, open, handle, onSignedOut }: { path: string; open: (next:
                           <span className="truncate">{entry.name}</span>
                         </button>
                       ) : (
-                        <a className="flex items-center gap-3" href={contentUrl(entry)} target="_blank" rel="noreferrer">
+                        <a
+                          className="flex items-center gap-3"
+                          {...(SPLAT_TYPES.test(entry.name)
+                            ? {
+                                href: `?view=${encodeURIComponent(joinPath(path, entry.name))}`,
+                                onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+                                  if (event.metaKey || event.ctrlKey || event.shiftKey) return
+                                  event.preventDefault()
+                                  openView(joinPath(path, entry.name))
+                                },
+                              }
+                            : { href: contentUrl(entry), target: "_blank", rel: "noreferrer" })}
+                        >
                           <span aria-hidden className="flex size-10 shrink-0 items-center justify-center">
                             {entry.thumb ? (
                               <img src={`/api/files/thumb?path=${encodeURIComponent(joinPath(path, entry.name))}`} alt="" loading="lazy" className="max-h-full max-w-full" />

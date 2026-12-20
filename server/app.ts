@@ -12,7 +12,8 @@ import { cleanRel, within } from "./paths"
 import { createShares } from "./shares"
 
 // Maple Mono NF CN comes from ui.zyx.tw, the design system's font host.
-const APP_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://ui.zyx.tw; font-src 'self' https://ui.zyx.tw; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+// The splat viewer (Spark) compiles WebAssembly and starts its workers from blob: URLs.
+export const APP_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://ui.zyx.tw; font-src 'self' https://ui.zyx.tw; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 
 export function createApp(config: Config, testGate?: Gate) {
   for (const dir of [config.data, config.root, config.tmp]) mkdirSync(dir, { recursive: true })
