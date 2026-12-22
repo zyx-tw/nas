@@ -38,12 +38,25 @@ export async function readJson(req: Request): Promise<Record<string, unknown>> {
   throw new HttpError(400, "bad json")
 }
 
+// Images a browser draws. CAD and camera types are image/* too, but only a program opens them.
+// Chrome cannot draw HEIC, but Safari can, and it is what an iPhone saves.
+const DRAWN_IMAGE = /^image\/(png|apng|jpeg|gif|webp|avif|heic|heif|bmp|x-ms-bmp|x-icon|vnd\.microsoft\.icon)$/
+
+const mimeOf = (type: string) => type.split(";")[0].trim().toLowerCase()
+
+// Files that fill the window in a bare page: video, audio and drawable images.
+export function mediaKind(type: string): "image" | "video" | "audio" | null {
+  const mime = mimeOf(type)
+  if (DRAWN_IMAGE.test(mime)) return "image"
+  if (mime.startsWith("video/")) return "video"
+  return mime.startsWith("audio/") ? "audio" : null
+}
+
 // Types a browser may render in place. Everything else downloads, so a shared
 // HTML or SVG file never runs as a page.
 export function inlineSafe(type: string) {
-  const mime = type.split(";")[0].trim().toLowerCase()
-  if (mime === "image/svg+xml") return false
-  return /^(image|video|audio)\//.test(mime) || mime === "application/pdf" || mime === "text/plain"
+  const mime = mimeOf(type)
+  return mediaKind(mime) !== null || mime === "application/pdf" || mime === "text/plain"
 }
 
 export function contentDisposition(kind: "inline" | "attachment", name: string) {
