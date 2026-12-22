@@ -513,6 +513,23 @@ describe("shares", () => {
     const listed = await body(req(NAS, "/api/shares?path=clip.mp4"))
     expect(listed.shares[0].downloads).toBe(1)
   })
+  test("dl=1 downloads the same bytes, and only drawable images get the image page", async () => {
+    const files: Record<string, string> = { "plate.dxf": "0\nSECTION\n0\nEOF\n", "plate.png": "not really a png", "clip.mp4": "not really a video" }
+    await post("/api/files/folder", { path: "cad" })
+    for (const [name, text] of Object.entries(files)) expect((await upload(`cad/${name}`, text)).status).toBe(200)
+    const s = await share("cad")
+    const single = await share("cad/plate.png")
+    const links = [...Object.keys(files).map(name => [`/${s.id}?path=${name}&dl=1`, name]), [`/${single.id}?dl=1`, "plate.png"], [`/${s.id}?path=plate.dxf`, "plate.dxf"]]
+    for (const [link, name] of links) {
+      const res = await req(SHARE, link)
+      expect(res.status).toBe(200)
+      expect(res.headers.get("content-disposition")).toStartWith(`attachment; filename="${name}"`)
+      expect(await res.text()).toBe(files[name])
+    }
+    const page = await req(SHARE, `/${s.id}?path=plate.png`)
+    expect(page.headers.get("content-type")).toStartWith("text/html")
+    expect(await page.text()).toContain(`<img src="/${s.id}/raw?path=plate.png"`)
+  })
   test("pdf previews without the sandbox, html keeps it", async () => {
     await upload("a.pdf", "%PDF-1.4")
     const pdf = await req(SHARE, `/${(await share("a.pdf")).id}/raw`)

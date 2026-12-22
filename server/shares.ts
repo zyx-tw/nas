@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { downloadZip } from "client-zip"
 import type { Config } from "./config"
 import type { Db, Share } from "./db"
-import { HttpError, PUBLIC_HEADERS, barePage, contentDisposition, escapeHtml, fileResponse, formatSize, json, listPage, readJson, type ListRow } from "./http"
+import { HttpError, PUBLIC_HEADERS, barePage, contentDisposition, escapeHtml, fileResponse, formatSize, json, listPage, mediaKind, readJson, type ListRow } from "./http"
 import { listFolder } from "./files"
 import { cleanRel, resolveExisting } from "./paths"
 import { log } from "./otel"
@@ -152,18 +152,18 @@ export function createShares(config: Config, db: Db) {
       return thumbResponse(found.path, found.stat.size, PUBLIC_HEADERS)
     }
 
-    // Video, audio and images fill the window in a bare player page.
-    const mime = Bun.file(found.path).type.split(";")[0]
-    const media = /^(video|audio)\//.test(mime) || (mime.startsWith("image/") && mime !== "image/svg+xml")
-    if (!suffix && found.stat.isFile() && media) {
+    // Video, audio and images fill the window in a bare player page, unless the link asks for a download.
+    const download = url.searchParams.get("dl") === "1"
+    const media = mediaKind(Bun.file(found.path).type)
+    if (!suffix && !download && found.stat.isFile() && media) {
       if (req.method === "GET") {
         db.query("update shares set downloads = downloads + 1 where id = ?").run(found.share.id)
-        log("share.view", { share: shortId(found.share.id), kind: mime.split("/")[0], sub: !!found.rel })
+        log("share.view", { share: shortId(found.share.id), kind: media, sub: !!found.rel })
       }
       const src = escapeHtml(`/${id}/raw${found.rel ? `?path=${encodeURIComponent(found.rel)}` : ""}`)
-      const tag = mime.startsWith("image/")
+      const tag = media === "image"
         ? `<img src="${src}" alt="">`
-        : mime.startsWith("video/")
+        : media === "video"
           ? `<video src="${src}" controls playsinline preload="metadata"></video>`
           : `<audio src="${src}" controls preload="metadata"></audio>`
       return barePage(found.name, tag, 200, "html,body{margin:0;height:100%;background:#000}img,video{display:block;width:100vw;height:100vh;object-fit:contain}audio{display:block;width:100%;position:absolute;top:50%;transform:translateY(-50%)}")
@@ -171,7 +171,7 @@ export function createShares(config: Config, db: Db) {
 
     // Any other file opens as itself, so the browser shows it with its own viewer.
     if (suffix !== "/zip" && found.stat.isFile()) {
-      const result = fileResponse(req, found.path, found.name, found.stat.size, url.searchParams.get("dl") === "1", PUBLIC_HEADERS)
+      const result = fileResponse(req, found.path, found.name, found.stat.size, download, PUBLIC_HEADERS)
       if (req.method === "GET" && result.response.status < 300 && !result.partial) {
         db.query("update shares set downloads = downloads + 1 where id = ?").run(found.share.id)
         log("share.download", { share: shortId(found.share.id), bytes: found.stat.size, sub: !!found.rel })
