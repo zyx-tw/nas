@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/zyx-tw/nas/compare/v0.4.0...v0.5.0) (2026-12-22)
+
+
+### Features
+
+* **layout:** the zyx.tw frame standard from ui.zyx.tw ([#66](https://github.com/zyx-tw/nas/issues/66)) ([395b525](https://github.com/zyx-tw/nas/commit/395b5256a391ca0e9a17626cf51336d74bc0d0ff))
+
+
+### Bug fixes
+
+* **shares:** dl=1 downloads media, and CAD files skip the image page ([#69](https://github.com/zyx-tw/nas/issues/69)) ([9b4ca57](https://github.com/zyx-tw/nas/commit/9b4ca57c46b44efc1495c3bbdecf2cb9bce313bb)), closes [#68](https://github.com/zyx-tw/nas/issues/68)
+
 ## [0.4.0](https://github.com/zyx-tw/nas/compare/v0.3.1...v0.4.0) (2026-12-20)
 
 
